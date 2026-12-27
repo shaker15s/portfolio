@@ -1,7 +1,14 @@
-import React, { useState, useEffect, useRef } from "react";
-import { createPortal } from "react-dom";
-import { motion } from "motion/react";
+import React, { useState, useEffect, useId } from "react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { THEME } from "../constants";
 import { Shield } from "lucide-react";
@@ -13,13 +20,12 @@ interface AdminPasswordDialogProps {
 }
 
 export const AdminPasswordDialog = ({ isOpen, onClose, onSubmit }: AdminPasswordDialogProps) => {
+  const passwordInputId = useId();
   const [password, setPassword] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (isOpen) {
       setPassword("");
-      setTimeout(() => inputRef.current?.focus(), 50);
     }
   }, [isOpen]);
 
@@ -30,48 +36,46 @@ export const AdminPasswordDialog = ({ isOpen, onClose, onSubmit }: AdminPassword
     onClose();
   };
 
-  if (!isOpen) return null;
-
-  return createPortal(
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[100] flex items-center justify-center p-4"
-      onClick={onClose}
-    >
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 10 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 10 }}
-        transition={{ type: "spring", bounce: 0.2, duration: 0.3 }}
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent
         className={cn(
-          "w-[320px] p-5 rounded-xl shadow-2xl flex flex-col gap-4",
+          "w-[320px] max-w-[90vw] p-5 rounded-xl shadow-2xl flex flex-col gap-4",
           "bg-white dark:bg-[#2b2d31] border border-white/10",
         )}
-        onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2">
-          <Shield className="w-5 h-5 text-amber-500" />
-          <h3 className={cn("text-base font-semibold", THEME.text.header)}>Admin Authentication</h3>
-        </div>
+        <DialogHeader className="text-left pr-6">
+          <DialogTitle className={cn("flex items-center gap-2 text-base font-semibold", THEME.text.header)}>
+            <Shield className="w-5 h-5 text-amber-500" aria-hidden="true" />
+            Admin Authentication
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            Enter the admin password to authenticate.
+          </DialogDescription>
+        </DialogHeader>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-          <input
-            ref={inputRef}
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Enter admin password"
-            className={cn(
-              "w-full px-3 py-2 rounded-lg border text-sm outline-none transition-colors",
-              "bg-black/5 dark:bg-black/20 border-black/10 dark:border-white/10",
-              "focus:border-[#5865f2] focus:ring-1 focus:ring-[#5865f2]",
-              THEME.text.primary, THEME.text.placeholder,
-            )}
-            autoComplete="off"
-          />
-          <div className="flex gap-2 justify-end">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={passwordInputId} className={cn("text-xs font-medium", THEME.text.secondary)}>
+              Admin Password
+            </Label>
+            <input
+              id={passwordInputId}
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter admin password"
+              className={cn(
+                "w-full px-3 py-2 rounded-lg border text-sm outline-none transition-colors",
+                "bg-black/5 dark:bg-black/20 border-black/10 dark:border-white/10",
+                "focus:border-[#5865f2] focus:ring-1 focus:ring-[#5865f2]",
+                THEME.text.primary, THEME.text.placeholder,
+              )}
+              autoComplete="off"
+              autoFocus
+            />
+          </div>
+          <DialogFooter className="flex flex-row gap-2 justify-end sm:space-x-0">
             <Button
               type="button"
               variant="ghost"
@@ -89,10 +93,9 @@ export const AdminPasswordDialog = ({ isOpen, onClose, onSubmit }: AdminPassword
             >
               Authenticate
             </Button>
-          </div>
+          </DialogFooter>
         </form>
-      </motion.div>
-    </motion.div>,
-    document.body,
+      </DialogContent>
+    </Dialog>
   );
 };

@@ -1,24 +1,31 @@
-import React, { useState, useEffect, useMemo } from "react";
-import { createPortal } from "react-dom";
-import { motion } from "motion/react";
+import React, { useState, useEffect, useMemo, useId } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import type { User } from "@/contexts/socketio";
 import { THEME } from "../constants";
 import { getAvatarUrl } from "@/lib/avatar";
 
 const COLORS = [
-  "#60a5fa",
-  "#f87171",
-  "#4ade80",
-  "#facc15",
-  "#c084fc",
-  "#fb923c",
-  "#f43f5e",
-  "#818cf8",
-  "#22d3ee",
-  "#a3e635",
+  { value: "#60a5fa", name: "Blue" },
+  { value: "#f87171", name: "Red" },
+  { value: "#4ade80", name: "Green" },
+  { value: "#facc15", name: "Yellow" },
+  { value: "#c084fc", name: "Purple" },
+  { value: "#fb923c", name: "Orange" },
+  { value: "#f43f5e", name: "Rose" },
+  { value: "#818cf8", name: "Indigo" },
+  { value: "#22d3ee", name: "Cyan" },
+  { value: "#a3e635", name: "Lime" },
 ];
 
 interface EditProfileModalProps {
@@ -34,9 +41,10 @@ export const EditProfileModal = ({
   onClose,
   updateProfile,
 }: EditProfileModalProps) => {
+  const nameInputId = useId();
   const [name, setName] = useState(user.name);
   const [avatarSeed, setAvatarSeed] = useState(user.avatar);
-  const [color, setColor] = useState(user.color || COLORS[0]);
+  const [color, setColor] = useState(user.color || COLORS[0].value);
   const avatarSeeds = useMemo(() => Array.from({ length: 100 }, (_, i) => (i + 1).toString()), []);
 
   // Reset state when opening
@@ -44,7 +52,7 @@ export const EditProfileModal = ({
     if (isOpen) {
       setName(user.name);
       setAvatarSeed(user.avatar);
-      setColor(user.color || COLORS[0]);
+      setColor(user.color || COLORS[0].value);
     }
   }, [isOpen, user]);
 
@@ -59,56 +67,55 @@ export const EditProfileModal = ({
     onClose();
   };
 
-  if (!isOpen) return null;
-
-  return createPortal(
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[100] flex items-center justify-center p-4"
-      onClick={handleCancel}
-    >
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 10 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 10 }}
-        transition={{ type: "spring", bounce: 0.2, duration: 0.3 }}
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent
         className={cn(
-          "w-[400px] h-[600px] max-h-[85vh] p-4 rounded-xl shadow-2xl flex flex-col",
+          "w-[400px] max-w-[90vw] h-[600px] max-h-[85vh] p-4 gap-0 rounded-xl shadow-2xl flex flex-col",
           "bg-white dark:bg-[#2b2d31] border border-white/10",
           "ring-1 ring-black/5 dark:ring-white/10"
         )}
-        onClick={(e) => e.stopPropagation()}
       >
+        <DialogHeader className="mb-3 pr-6 text-left">
+          <DialogTitle className={cn("text-sm font-semibold uppercase tracking-wide", THEME.text.header)}>
+            Edit Profile
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            Update your display name, avatar, and accent color.
+          </DialogDescription>
+        </DialogHeader>
+
         {/* Header with preview */}
         <div className="flex items-center gap-3 mb-4 pb-3 border-b border-black/10 dark:border-white/10 shrink-0">
           <div className="relative">
             <img
               src={getAvatarUrl(avatarSeed)}
-              alt="Preview"
+              alt="Profile avatar preview"
               className="w-12 h-12 rounded-full ring-2 ring-offset-2 ring-offset-white dark:ring-offset-[#2b2d31]"
               style={{ backgroundColor: color, "--tw-ring-color": color } as React.CSSProperties}
             />
           </div>
           <div className="flex-1 min-w-0">
-            <div className={cn("text-xs font-medium uppercase tracking-wide mb-1", THEME.text.secondary)}>
-              Edit Profile
-            </div>
+            <Label
+              htmlFor={nameInputId}
+              className={cn("text-xs font-medium uppercase tracking-wide mb-1 block", THEME.text.secondary)}
+            >
+              Display Name
+            </Label>
             <input
+              id={nameInputId}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Your name"
               className={cn(
                 "w-full text-base font-semibold px-2 py-1 rounded-md border-none outline-none",
                 "bg-black/5 dark:bg-white/5 focus:bg-black/10 dark:focus:bg-white/10",
-                "transition-colors",
+                "focus-visible:ring-2 focus-visible:ring-ring transition-colors",
                 THEME.text.header
               )}
               autoFocus
               onKeyDown={(e) => {
                 if (e.key === "Enter") handleSave();
-                if (e.key === "Escape") handleCancel();
               }}
             />
           </div>
@@ -124,8 +131,10 @@ export const EditProfileModal = ({
               {avatarSeeds.map((seed) => (
                 <button
                   key={seed}
+                  type="button"
+                  aria-pressed={avatarSeed === seed}
                   className={cn(
-                    "rounded-full p-0.5 transition-all hover:scale-105 aspect-square",
+                    "rounded-full p-0.5 transition-all hover:scale-105 aspect-square focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     avatarSeed === seed
                       ? "bg-[#5865f2] ring-2 ring-[#5865f2] scale-105"
                       : "hover:bg-black/10 dark:hover:bg-white/10"
@@ -150,24 +159,28 @@ export const EditProfileModal = ({
           <div className={cn("text-xs font-medium uppercase tracking-wide mb-2", THEME.text.secondary)}>
             Accent Color
           </div>
-          <div className="flex flex-wrap gap-2 justify-center">
+          <div className="flex flex-wrap gap-2 justify-center" role="group" aria-label="Accent color options">
             {COLORS.map((c) => (
               <button
-                key={c}
+                key={c.value}
+                type="button"
+                aria-label={`Select ${c.name} accent color`}
+                aria-pressed={color === c.value}
                 className={cn(
-                  "w-7 h-7 rounded-full transition-all hover:scale-110",
-                  color === c && "ring-2 ring-offset-2 ring-offset-white dark:ring-offset-[#2b2d31] scale-110 shadow-lg"
+                  "w-7 h-7 rounded-full transition-all hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                  color === c.value && "ring-2 ring-offset-2 ring-offset-white dark:ring-offset-[#2b2d31] scale-110 shadow-lg"
                 )}
-                style={{ backgroundColor: c, "--tw-ring-color": c } as React.CSSProperties}
-                onClick={() => setColor(c)}
+                style={{ backgroundColor: c.value, "--tw-ring-color": c.value } as React.CSSProperties}
+                onClick={() => setColor(c.value)}
               />
             ))}
           </div>
         </div>
 
         {/* Action buttons */}
-        <div className="flex justify-end gap-2 pt-3 border-t border-black/10 dark:border-white/10 shrink-0">
+        <DialogFooter className="flex flex-row justify-end gap-2 pt-3 border-t border-black/10 dark:border-white/10 shrink-0 sm:space-x-0">
           <Button
+            type="button"
             size="sm"
             variant="ghost"
             onClick={handleCancel}
@@ -176,15 +189,15 @@ export const EditProfileModal = ({
             Cancel
           </Button>
           <Button
+            type="button"
             size="sm"
             onClick={handleSave}
             className="h-8 px-4 text-sm bg-[#5865f2] hover:bg-[#4752c4] text-white"
           >
             Save Changes
           </Button>
-        </div>
-      </motion.div>
-    </motion.div>,
-    document.body
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 };

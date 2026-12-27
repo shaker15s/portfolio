@@ -4,6 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 import {
   Children,
+  Fragment,
   cloneElement,
   forwardRef,
   isValidElement,
@@ -52,10 +53,25 @@ const addClassNameRecursively = (
     if (!isValidElement(child)) return child;
 
     const childProps = child.props as Record<string, unknown>;
-    return cloneElement(child, {
+    if (child.type === Fragment) {
+      return cloneElement(child, {
+        children: addClassNameRecursively(
+          childProps.children as ReactNode,
+          className
+        ),
+      } as Record<string, unknown>);
+    }
+
+    const nextProps: Record<string, unknown> = {
       className: `${(childProps.className as string) || ""} ${className}`.trim(),
-      children: addClassNameRecursively(childProps.children as ReactNode, className),
-    } as Record<string, unknown>);
+    };
+    if (childProps.children !== undefined) {
+      nextProps.children = addClassNameRecursively(
+        childProps.children as ReactNode,
+        className
+      );
+    }
+    return cloneElement(child, nextProps);
   };
   return Children.map(children, foo);
 };
@@ -63,6 +79,19 @@ const addClassNameRecursively = (
 const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant, size, asChild = false, children, ...props }, ref) => {
     const Comp = asChild ? Slot : "button";
+    const content =
+      asChild && isValidElement(children)
+        ? (() => {
+            const childProps = children.props as Record<string, unknown>;
+            if (childProps.children === undefined) return children;
+            return cloneElement(children, {
+              children: addClassNameRecursively(
+                childProps.children as ReactNode,
+                "pointer-events-none"
+              ),
+            } as Record<string, unknown>);
+          })()
+        : addClassNameRecursively(children, "pointer-events-none");
     return (
       <Comp
         className={cn(
@@ -72,8 +101,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         {...props}
       >
-        {/* add pointer-events-none to every child recursively */}
-        {addClassNameRecursively(children, "pointer-events-none")}
+        {content}
       </Comp>
     );
   }

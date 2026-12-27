@@ -81,57 +81,96 @@ const HeroSection = () => {
               </div>
               
               <div className="mt-8 flex flex-col gap-3 w-fit">
-                <Link
-                  href={"https://drive.google.com/file/d/1VI_RcB-9Rt2oY7BoHLJ238L2QrKyQYbI/view?usp=sharing"}
-                  target="_blank"
-                  className="flex-1"
-                >
-                  <BoxReveal delay={2} width="100%">
-                    <Button className="flex items-center gap-2 w-full neural-glow-hover transition-all duration-300">
-                      <File size={24} />
-                      <p>Resume</p>
-                    </Button>
-                  </BoxReveal>
-                </Link>
+                <BoxReveal delay={2} width="100%">
+                  <Button
+                    asChild
+                    className="flex items-center gap-2 w-full neural-glow-hover transition-all duration-300"
+                  >
+                    <Link
+                      href={"https://drive.google.com/file/d/1VI_RcB-9Rt2oY7BoHLJ238L2QrKyQYbI/view?usp=sharing"}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1"
+                    >
+                      <File size={24} aria-hidden="true" />
+                      <span>Resume</span>
+                    </Link>
+                  </Button>
+                </BoxReveal>
                 
                 <div className="md:self-start flex gap-3">
                   <Tooltip delayDuration={300}>
                     <TooltipTrigger asChild>
-                      <Link href={"#contact"}>
-                        <Button
-                          variant={"outline"}
-                          className="block w-full overflow-hidden hover:border-cyan-500/50 transition-colors"
-                        >
-                          Hire Me
-                        </Button>
-                      </Link>
+                      <Button
+                        asChild
+                        variant={"outline"}
+                        className="block w-full overflow-hidden hover:border-cyan-500/50 transition-colors"
+                      >
+                        <Link href={"#contact"}>Hire Me</Link>
+                      </Button>
                     </TooltipTrigger>
                     <TooltipContent side="bottom">
-                      <p>Let's Build Something Amazing! 🚀</p>
+                      <p>Let&apos;s Build Something Amazing! 🚀</p>
                     </TooltipContent>
                   </Tooltip>
                   
                   <div className="flex items-center h-full gap-2">
-                    <Link href={config.social.github} target="_blank" className="cursor-can-hover">
-                      <Button variant={"outline"} className="hover:text-cyan-400 hover:border-cyan-400/50 transition-all duration-300">
-                        <SiGithub size={20} />
-                      </Button>
-                    </Link>
-                    <Link href={config.social.linkedin} target="_blank" className="cursor-can-hover">
-                      <Button variant={"outline"} className="hover:text-cyan-400 hover:border-cyan-400/50 transition-all duration-300">
-                        <SiLinkedin size={20} />
-                      </Button>
-                    </Link>
-                    <Link href={config.social.instagram} target="_blank" className="cursor-can-hover">
-                      <Button variant={"outline"} className="hover:text-pink-500 hover:border-pink-500/50 transition-all duration-300">
-                        <SiInstagram size={20} />
-                      </Button>
-                    </Link>
-                    <Link href={config.social.twitter} target="_blank">
-                      <Button variant={"outline"} className="hover:text-blue-400 hover:border-blue-400/50 transition-all duration-300">
-                        <SiX size={20} />
-                      </Button>
-                    </Link>
+                    <Button
+                      asChild
+                      variant={"outline"}
+                      className="hover:text-cyan-400 hover:border-cyan-400/50 transition-all duration-300"
+                    >
+                      <Link
+                        href={config.social.github}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="GitHub"
+                      >
+                        <SiGithub size={20} aria-hidden="true" />
+                      </Link>
+                    </Button>
+                    <Button
+                      asChild
+                      variant={"outline"}
+                      className="hover:text-cyan-400 hover:border-cyan-400/50 transition-all duration-300"
+                    >
+                      <Link
+                        href={config.social.linkedin}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="LinkedIn"
+                      >
+                        <SiLinkedin size={20} aria-hidden="true" />
+                      </Link>
+                    </Button>
+                    <Button
+                      asChild
+                      variant={"outline"}
+                      className="hover:text-pink-500 hover:border-pink-500/50 transition-all duration-300"
+                    >
+                      <Link
+                        href={config.social.instagram}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="Instagram"
+                      >
+                        <SiInstagram size={20} aria-hidden="true" />
+                      </Link>
+                    </Button>
+                    <Button
+                      asChild
+                      variant={"outline"}
+                      className="hover:text-blue-400 hover:border-blue-400/50 transition-all duration-300"
+                    >
+                      <Link
+                        href={config.social.twitter}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="X (Twitter)"
+                      >
+                        <SiX size={20} aria-hidden="true" />
+                      </Link>
+                    </Button>
                   </div>
                 </div>
               </div>
