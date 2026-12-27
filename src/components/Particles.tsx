@@ -43,19 +43,66 @@ export default function Particles({
   const mousePosition = useMousePosition();
   const mouse = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const canvasSize = useRef<{ w: number; h: number }>({ w: 0, h: 0 });
+  const rafIdRef = useRef<number | null>(null);
   const dpr = typeof window !== "undefined" ? window.devicePixelRatio : 1;
 
   useEffect(() => {
-    if (isBlogPost) return
+    if (isBlogPost) return;
+
+    let isActive = true;
+
+    const stopAnimation = () => {
+      if (rafIdRef.current !== null) {
+        window.cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+    };
+
+    const scheduleNextFrame = () => {
+      if (
+        !isActive ||
+        isBlogPost ||
+        document.hidden ||
+        rafIdRef.current !== null
+      ) {
+        return;
+      }
+      rafIdRef.current = window.requestAnimationFrame(tick);
+    };
+
+    const tick = () => {
+      rafIdRef.current = null;
+      if (!isActive || isBlogPost || document.hidden) {
+        return;
+      }
+      animate();
+      scheduleNextFrame();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        stopAnimation();
+      } else {
+        scheduleNextFrame();
+      }
+    };
+
     if (canvasRef.current) {
       context.current = canvasRef.current.getContext("2d");
     }
     initCanvas();
-    animate();
+    if (!document.hidden) {
+      scheduleNextFrame();
+    }
     window.addEventListener("resize", initCanvas);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
+      isActive = false;
+      stopAnimation();
       window.removeEventListener("resize", initCanvas);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      context.current = null;
     };
   }, [isBlogPost]);
 
@@ -176,16 +223,14 @@ export default function Particles({
     clearContext();
     circles.current.forEach((circle: Circle, i: number) => {
       // Handle the alpha value
-      const edge = [
+      const closestEdge = Math.min(
         circle.x + circle.translateX - circle.size, // distance from left edge
         canvasSize.current.w - circle.x - circle.translateX - circle.size, // distance from right edge
         circle.y + circle.translateY - circle.size, // distance from top edge
-        canvasSize.current.h - circle.y - circle.translateY - circle.size, // distance from bottom edge
-      ];
-      const closestEdge = edge.reduce((a, b) => Math.min(a, b));
-      const remapClosestEdge = parseFloat(
-        remapValue(closestEdge, 0, 20, 0, 1).toFixed(2)
+        canvasSize.current.h - circle.y - circle.translateY - circle.size // distance from bottom edge
       );
+      const remapClosestEdge =
+        Math.round(remapValue(closestEdge, 0, 20, 0, 1) * 100) / 100;
       if (remapClosestEdge > 1) {
         circle.alpha += 0.02;
         if (circle.alpha > circle.targetAlpha) {
@@ -216,20 +261,9 @@ export default function Particles({
         drawCircle(newCircle);
         // update the circle position
       } else {
-        drawCircle(
-          {
-            ...circle,
-            x: circle.x,
-            y: circle.y,
-            translateX: circle.translateX,
-            translateY: circle.translateY,
-            alpha: circle.alpha,
-          },
-          true
-        );
+        drawCircle(circle, true);
       }
     });
-    window.requestAnimationFrame(animate);
   };
 
   if (isBlogPost) return null;
