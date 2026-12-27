@@ -1,9 +1,13 @@
 "use client";
 
-import React, { useRef, useEffect, useState } from "react";
+import React, { useRef, useEffect } from "react";
 import { useMousePosition } from "@/utils/mouse";
 import { cn } from "@/lib/utils";
 import { usePathname } from "next/navigation";
+import {
+  REDUCED_MOTION_QUERY,
+  useReducedMotion,
+} from "@/hooks/use-reduced-motion";
 
 interface ParticlesProps {
   className?: string;
@@ -35,41 +39,76 @@ export default function Particles({
 }: ParticlesProps) {
   const pathname = usePathname();
   const isBlogPost = pathname.startsWith("/blogs/") && pathname !== "/blogs";
+  const prefersReducedMotion = useReducedMotion();
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const canvasContainerRef = useRef<HTMLDivElement>(null);
   const context = useRef<CanvasRenderingContext2D | null>(null);
   const circles = useRef<Circle[]>([]);
+  const animationFrameId = useRef<number | null>(null);
+  const reducedMotionRef = useRef(prefersReducedMotion);
   const mousePosition = useMousePosition();
   const mouse = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const canvasSize = useRef<{ w: number; h: number }>({ w: 0, h: 0 });
   const dpr = typeof window !== "undefined" ? window.devicePixelRatio : 1;
 
+  const cancelAnimation = () => {
+    if (animationFrameId.current !== null) {
+      window.cancelAnimationFrame(animationFrameId.current);
+      animationFrameId.current = null;
+    }
+  };
+
   useEffect(() => {
-    if (isBlogPost) return
+    if (isBlogPost) {
+      cancelAnimation();
+      return;
+    }
+
+    const shouldReduceMotion =
+      prefersReducedMotion ||
+      (typeof window !== "undefined" &&
+        typeof window.matchMedia === "function" &&
+        window.matchMedia(REDUCED_MOTION_QUERY).matches);
+
+    reducedMotionRef.current = shouldReduceMotion;
+    cancelAnimation();
+
     if (canvasRef.current) {
       context.current = canvasRef.current.getContext("2d");
     }
-    initCanvas();
-    animate();
-    window.addEventListener("resize", initCanvas);
+
+    initCanvas(shouldReduceMotion);
+
+    if (!shouldReduceMotion) {
+      animate();
+    }
+
+    const handleResize = () => {
+      initCanvas(reducedMotionRef.current);
+    };
+
+    window.addEventListener("resize", handleResize);
 
     return () => {
-      window.removeEventListener("resize", initCanvas);
+      window.removeEventListener("resize", handleResize);
+      cancelAnimation();
     };
-  }, [isBlogPost]);
+  }, [isBlogPost, prefersReducedMotion]);
 
   useEffect(() => {
+    if (reducedMotionRef.current) return;
     onMouseMove();
   }, [mousePosition.x, mousePosition.y]);
 
   useEffect(() => {
-    initCanvas();
-  }, [refresh]);
+    if (isBlogPost) return;
+    initCanvas(reducedMotionRef.current);
+  }, [refresh, isBlogPost]);
 
-  const initCanvas = () => {
+  const initCanvas = (staticFrame = false) => {
     resizeCanvas();
-    drawParticles();
+    drawParticles(staticFrame);
   };
 
   const onMouseMove = () => {
@@ -99,14 +138,14 @@ export default function Particles({
     }
   };
 
-  const circleParams = (): Circle => {
+  const circleParams = (staticFrame = false): Circle => {
     const x = Math.floor(Math.random() * canvasSize.current.w);
     const y = Math.floor(Math.random() * canvasSize.current.h);
     const translateX = 0;
     const translateY = 0;
     const size = Math.floor(Math.random() * 2) + 0.1;
-    const alpha = 0;
     const targetAlpha = parseFloat((Math.random() * 0.6 + 0.1).toFixed(1));
+    const alpha = staticFrame ? targetAlpha : 0;
     const dx = (Math.random() - 0.5) * 0.2;
     const dy = (Math.random() - 0.5) * 0.2;
     const magnetism = 0.1 + Math.random() * 4;
@@ -151,11 +190,11 @@ export default function Particles({
     }
   };
 
-  const drawParticles = () => {
+  const drawParticles = (staticFrame = false) => {
     clearContext();
     const particleCount = quantity;
     for (let i = 0; i < particleCount; i++) {
-      const circle = circleParams();
+      const circle = circleParams(staticFrame);
       drawCircle(circle);
     }
   };
@@ -229,7 +268,9 @@ export default function Particles({
         );
       }
     });
-    window.requestAnimationFrame(animate);
+    if (!reducedMotionRef.current) {
+      animationFrameId.current = window.requestAnimationFrame(animate);
+    }
   };
 
   if (isBlogPost) return null;
