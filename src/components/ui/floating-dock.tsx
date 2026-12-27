@@ -15,6 +15,7 @@ import {
   useTransform,
 } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
 export const FloatingDock = ({
   items,
@@ -121,6 +122,7 @@ const FloatingDockDesktop = ({
           setShowHint(false);
         }}
         onMouseLeave={() => mouseX.set(Infinity)}
+        onFocus={() => setShowHint(false)}
         className={cn(
           "flex gap-2 md:gap-4",
           "mx-auto h-16 items-end  rounded-2xl bg-white/30 dark:bg-black/50  px-4 pb-3",
@@ -163,7 +165,7 @@ function IconContainer({
   title: string;
   icon: React.ReactNode;
 }) {
-  let ref = useRef<HTMLDivElement>(null);
+  let ref = useRef<HTMLButtonElement>(null);
 
   let distance = useTransform(mouseX, (val) => {
     let bounds = ref.current?.getBoundingClientRect() ?? { x: 0, width: 0 };
@@ -203,34 +205,32 @@ function IconContainer({
     damping: 12,
   });
 
-  const [hovered, setHovered] = useState(false);
-
   return (
-    <motion.div
-      ref={ref}
-      style={{ width, height }}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      className="aspect-square rounded-full bg-secondary/30 flex items-center justify-center relative"
-    >
-      <AnimatePresence>
-        {hovered && (
+    <Tooltip delayDuration={100}>
+      <TooltipTrigger asChild>
+        <motion.button
+          ref={ref}
+          type="button"
+          aria-label={title}
+          style={{ width, height }}
+          className="aspect-square rounded-full bg-secondary/30 flex items-center justify-center relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        >
           <motion.div
-            initial={{ opacity: 0, y: 10, x: "-50%" }}
-            animate={{ opacity: 1, y: 0, x: "-50%" }}
-            exit={{ opacity: 0, y: 2, x: "-50%" }}
-            className="px-2 py-0.5 whitespace-pre rounded-md bg-popover border border-border text-popover-foreground absolute left-1/2 -translate-x-1/2 -bottom-8 w-fit text-xs"
+            style={{ width: widthIcon, height: heightIcon }}
+            className="flex items-center justify-center"
+            aria-hidden="true"
           >
-            {title}
+            {icon}
           </motion.div>
-        )}
-      </AnimatePresence>
-      <motion.div
-        style={{ width: widthIcon, height: heightIcon }}
-        className="flex items-center justify-center"
+        </motion.button>
+      </TooltipTrigger>
+      <TooltipContent
+        side="bottom"
+        sideOffset={8}
+        className="px-2 py-0.5 whitespace-pre text-xs"
       >
-        {icon}
-      </motion.div>
-    </motion.div>
+        {title}
+      </TooltipContent>
+    </Tooltip>
   );
 }

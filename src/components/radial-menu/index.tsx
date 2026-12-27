@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef, useContext } from 'react';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import { SmilePlus } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { RadialMenuPresentational } from './radial-menu-presentational';
 import { Shockwave, ShockwaveData } from './shockwave';
@@ -8,6 +10,7 @@ import { MenuItem, Position } from './types';
 import { SocketContext } from '@/contexts/socketio';
 import { useSounds } from '@/components/realtime/hooks/use-sounds';
 import { RightClickHint } from './right-click-hint';
+import { Button } from '@/components/ui/button';
 
 // Define our menu items
 const MENU_ITEMS: MenuItem[] = [
@@ -30,6 +33,7 @@ export default function RadialMenu() {
   const { socket } = useContext(SocketContext);
   const { playConfettiSound, startChargeTone, updateChargeTone, stopChargeTone } = useSounds();
   const [isOpen, setIsOpen] = useState(false);
+  const [isKeyboardMenuOpen, setIsKeyboardMenuOpen] = useState(false);
   const [menuPos, setMenuPos] = useState<Position>({ x: 0, y: 0 });
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [isDisabled, setIsDisabled] = useState(false);
@@ -96,7 +100,7 @@ export default function RadialMenu() {
     }, 1600);
   }, []);
 
-  const triggerConfetti = (x: number, y: number, item: MenuItem, int: number) => {
+  const triggerConfetti = useCallback((x: number, y: number, item: MenuItem, int: number) => {
     playConfettiSound(int);
     fireConfetti(x, y, item.emoji, int);
     const cx = x - window.scrollX;
@@ -109,7 +113,35 @@ export default function RadialMenu() {
       cooldownUntilRef.current = Date.now() + cooldownDuration;
       cooldownEndRef.current = Date.now() + cooldownDuration;
     }
-  };
+  }, [playConfettiSound, fireConfetti, spawnShockwave]);
+
+  const emitReaction = useCallback((x: number, y: number, item: MenuItem, int: number) => {
+    triggerConfetti(x, y, item, int);
+
+    if (socket) {
+      const burstId = `${socket.id}-${Date.now()}-${Math.random()}`;
+      myTriggersRef.current.add(burstId);
+
+      if (myTriggersRef.current.size > 100) {
+        myTriggersRef.current.clear();
+      }
+
+      socket.emit("confetti-send", {
+        id: burstId,
+        emoji: item.emoji,
+        x,
+        y,
+        intensity: int,
+      });
+    }
+  }, [triggerConfetti, socket]);
+
+  const handleKeyboardSelect = useCallback((item: MenuItem) => {
+    if (isOnCooldown()) return;
+    const x = window.scrollX + window.innerWidth / 2;
+    const y = window.scrollY + window.innerHeight / 2;
+    emitReaction(x, y, item, 0.5);
+  }, [emitReaction]);
 
   // Listen for remote confetti
   useEffect(() => {
@@ -208,24 +240,7 @@ export default function RadialMenu() {
       if (activeIndexRef.current !== null && !isDisabledRef.current) {
         const item = MENU_ITEMS[activeIndexRef.current];
         const int = intensityRef.current;
-        triggerConfetti(e.pageX, e.pageY, item, int);
-
-        if (socket) {
-          const burstId = `${socket.id}-${Date.now()}-${Math.random()}`;
-          myTriggersRef.current.add(burstId);
-
-          if (myTriggersRef.current.size > 100) {
-            myTriggersRef.current.clear();
-          }
-
-          socket.emit("confetti-send", {
-            id: burstId,
-            emoji: item.emoji,
-            x: e.pageX,
-            y: e.pageY,
-            intensity: int,
-          });
-        }
+        emitReaction(e.pageX, e.pageY, item, int);
       }
 
       setIsOpen(false);
@@ -234,7 +249,7 @@ export default function RadialMenu() {
       intensityRef.current = 0;
     } else {
     }
-  }, [triggerConfetti, stopChargeTone]);
+  }, [emitReaction, stopChargeTone]);
 
   const handleContextMenu = useCallback((e: MouseEvent) => {
     if (suppressMenuRef.current) {
@@ -271,7 +286,44 @@ export default function RadialMenu() {
       {shockwaves.map(sw => (
         <Shockwave key={sw.id} data={sw} />
       ))}
-      <RightClickHint dismissed={isOpen} />
+      <RightClickHint dismissed={isOpen || isKeyboardMenuOpen} />
+      <div className="fixed bottom-5 left-5 z-40">
+        <DropdownMenu.Root open={isKeyboardMenuOpen} onOpenChange={setIsKeyboardMenuOpen}>
+          <DropdownMenu.Trigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label="Send emoji reaction"
+              className="rounded-full bg-background/80 backdrop-blur-md border-border shadow-lg hover:bg-accent"
+            >
+              <SmilePlus className="h-5 w-5" aria-hidden="true" />
+            </Button>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content
+              side="top"
+              align="start"
+              sideOffset={8}
+              aria-label="Emoji reactions"
+              className="z-[100] min-w-[160px] rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-xl animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"
+            >
+              {MENU_ITEMS.map((item) => (
+                <DropdownMenu.Item
+                  key={item.id}
+                  onSelect={() => handleKeyboardSelect(item)}
+                  className="flex cursor-pointer select-none items-center gap-2.5 rounded-md px-2.5 py-2 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+                >
+                  <span aria-hidden="true" className="text-base leading-none">
+                    {item.emoji}
+                  </span>
+                  <span>{item.label}</span>
+                </DropdownMenu.Item>
+              ))}
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+      </div>
     </>
   );
 }
