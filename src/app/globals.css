@@ -34,6 +34,13 @@ body {
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
     --brand: hsl(20, 100%, 70%);
+
+    /* Light-mode Glassmorphism & Neural Tokens */
+    --glass-bg: rgba(255, 255, 255, 0.75);
+    --glass-border: rgba(15, 23, 42, 0.12);
+    --neural-cyan: #0e7490;
+    --neural-violet: #6d28d9;
+    --neural-glow: rgba(14, 116, 144, 0.2);
   }
 
   .dark {
@@ -87,10 +94,16 @@ body {
 }
 
 .neural-gradient-text {
-  background: linear-gradient(135deg, var(--neural-cyan) 0%, var(--neural-violet) 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: var(--neural-cyan);
+}
+
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .neural-gradient-text {
+    background: linear-gradient(135deg, var(--neural-cyan) 0%, var(--neural-violet) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
 }
 
 .neural-glow-hover:hover {
@@ -103,6 +116,23 @@ body {
   will-change: transform, opacity;
   backface-visibility: hidden;
   transform: translateZ(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html,
+  body {
+    scroll-behavior: auto;
+  }
+
+  .neural-glow-hover,
+  .neural-glow-hover:hover {
+    transition: none;
+  }
+
+  .emoji-particle {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 
