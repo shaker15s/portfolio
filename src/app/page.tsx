@@ -9,18 +9,21 @@ import ExperienceSection from "@/components/sections/experience";
 import ProjectsSection from "@/components/sections/projects";
 import ContactSection from "@/components/sections/contact";
 import HeroSection from "@/components/sections/hero";
+import { SkillsProvider } from "@/contexts/skills";
 
 function MainPage() {
   return (
     <SmoothScroll>
-      <AnimatedBackground />
-      <main className={cn("bg-slate-100 dark:bg-transparent canvas-overlay-mode")}>
-        <HeroSection />
-        <SkillsSection />
-        <ExperienceSection />
-        <ProjectsSection />
-        <ContactSection />
-      </main>
+      <SkillsProvider>
+        <AnimatedBackground />
+        <main className={cn("bg-slate-100 dark:bg-transparent canvas-overlay-mode")}>
+          <HeroSection />
+          <SkillsSection />
+          <ExperienceSection />
+          <ProjectsSection />
+          <ContactSection />
+        </main>
+      </SkillsProvider>
     </SmoothScroll>
   );
 }

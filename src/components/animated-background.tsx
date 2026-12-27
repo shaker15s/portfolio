@@ -1,17 +1,19 @@
 "use client";
-import React, { Suspense, useEffect, useRef, useState } from "react";
-import { Application, SPEObject, SplineEvent } from "@splinetool/runtime";
+import React, { useEffect, useRef, useState } from "react";
+import { Application, SplineEvent } from "@splinetool/runtime";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 const Spline = React.lazy(() => import("@splinetool/react-spline"));
 import { Skill, SkillNames, SKILLS } from "@/data/constants";
-import { sleep, cn } from "@/lib/utils";
+import { sleep } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { usePreloader } from "./preloader";
 import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
 import { Section, getKeyboardState } from "./animated-background-config";
 import { useSounds } from "./realtime/hooks/use-sounds";
+import { useSkills } from "@/contexts/skills";
+import { AccessibleWebGLCanvas } from "./accessible-webgl-canvas";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -22,13 +24,18 @@ const AnimatedBackground = () => {
   const splineContainer = useRef<HTMLDivElement>(null);
   const [splineApp, setSplineApp] = useState<Application>();
   const selectedSkillRef = useRef<Skill | null>(null);
-  const pressedKeysRef = useRef<Set<string>>(new Set());
 
-  const { playPressSound, playReleaseSound } = useSounds();
+  const { playPressSound } = useSounds();
 
-  const [selectedSkill, setSelectedSkill] = useState<Skill | null>(null);
+  const { selectedSkill, selectSkill } = useSkills();
+  const prevSyncedSkillRef = useRef<Skill | null>(null);
+
   const [activeSection, setActiveSection] = useState<Section>("hero");
   const activeSectionRef = useRef<Section>("hero");
+
+  useEffect(() => {
+    selectedSkillRef.current = selectedSkill;
+  }, [selectedSkill]);
 
   useEffect(() => {
     activeSectionRef.current = activeSection;
@@ -44,19 +51,8 @@ const AnimatedBackground = () => {
   // --- Event Handlers ---
 
   const handleSplineInteractions = (app?: Application) => {
-  // Use ref to track pressed keys across events
     const currentApp = app || splineApp;
     if (!currentApp) return;
-
-    const isInputFocused = () => {
-      const activeElement = document.activeElement;
-      return (
-        activeElement &&
-        (activeElement.tagName === "INPUT" ||
-          activeElement.tagName === "TEXTAREA" ||
-          (activeElement as HTMLElement).isContentEditable)
-      );
-    };
 
     // Re-defined handleMouseHover inside to capture currentApp closure
     const onMouseHover = (e: SplineEvent) => {
@@ -69,70 +65,15 @@ const AnimatedBackground = () => {
       const skill = SKILLS[e.target.name as SkillNames];
       if (skill) {
         if (!selectedSkillRef.current || selectedSkillRef.current.name !== e.target.name) {
-          if (selectedSkillRef.current) {
-            const prevKeycap = currentApp.findObjectByName(selectedSkillRef.current.name);
-            if (prevKeycap) gsap.to(prevKeycap.position, { y: 50, duration: 0.3, ease: "bounce.out" });
-          }
-
-          playPressSound();
-          setSelectedSkill(skill);
-          selectedSkillRef.current = skill;
-          
-          try {
-            currentApp.setVariable("heading", skill.label);
-            currentApp.setVariable("desc", skill.shortDescription);
-          } catch { /* ignore */ }
-          
-          const currKeycap = currentApp.findObjectByName(skill.name);
-          if (currKeycap) {
-            gsap.killTweensOf(currKeycap.position);
-            gsap.to(currKeycap.position, { y: 120, duration: 0.3, ease: "back.out(2)" });
-          }
+          selectSkill(skill);
         }
       }
     };
 
-    // Use correct camelCase event names from Spline types
-    currentApp.setGlobalEvents(true); // Ensure keyboard works globally
+    // Disable global window key listeners so single-character shortcuts never fire globally (WCAG 2.1.4).
+    // Focus-scoped single-character shortcuts are handled in SkillsSection and synced via SkillsContext.
+    currentApp.setGlobalEvents(false);
 
-    currentApp.addEventListener("keyUp", (e) => {
-      if (isInputFocused() || activeSectionRef.current !== "skills") return;
-      playReleaseSound();
-      const key = e.target.name as string;
-      pressedKeysRef.current.delete(key);
-      // Reset keycap position on key release
-      const skill = SKILLS[key as SkillNames];
-      if (skill) {
-        const keycap = currentApp.findObjectByName(skill.name);
-        if (keycap) {
-          gsap.to(keycap.position, { y: 50, duration: 0.2, ease: "power2.out" });
-        }
-      }
-    });
-    
-    currentApp.addEventListener("keyDown", (e) => {
-      if (isInputFocused() || activeSectionRef.current !== "skills") return;
-      const key = e.target.name as string;
-      if (pressedKeysRef.current.has(key)) return; // prevent repeat while holding
-      pressedKeysRef.current.add(key);
-      const skill = SKILLS[key as SkillNames];
-      if (skill) {
-        if (selectedSkillRef.current && selectedSkillRef.current.name !== skill.name) {
-          const prevKeycap = currentApp.findObjectByName(selectedSkillRef.current.name);
-          if (prevKeycap) gsap.to(prevKeycap.position, { y: 50, duration: 0.3, ease: "bounce.out" });
-        }
-        playPressSound();
-        setSelectedSkill(skill);
-        selectedSkillRef.current = skill;
-        try {
-          currentApp.setVariable("heading", skill.label);
-          currentApp.setVariable("desc", skill.shortDescription);
-        } catch { }
-        const currKeycap = currentApp.findObjectByName(skill.name);
-        if (currKeycap) gsap.to(currKeycap.position, { y: 30, duration: 0.1, ease: "power2.in" });
-      }
-    });
-    
     currentApp.addEventListener("mouseHover", onMouseHover);
   };
 
@@ -366,12 +307,41 @@ const AnimatedBackground = () => {
   }, [theme, splineApp, isMobile, activeSection]);
 
   useEffect(() => {
-    if (!selectedSkill || !splineApp) return;
+    if (!splineApp) return;
+
+    const prevSkill = prevSyncedSkillRef.current;
+    if (prevSkill && prevSkill.name !== selectedSkill?.name) {
+      const prevKeycap = splineApp.findObjectByName(prevSkill.name);
+      if (prevKeycap) {
+        gsap.to(prevKeycap.position, { y: 50, duration: 0.3, ease: "bounce.out" });
+      }
+    }
+
+    if (!selectedSkill) {
+      prevSyncedSkillRef.current = null;
+      try {
+        splineApp.setVariable("heading", "");
+        splineApp.setVariable("desc", "");
+      } catch { /* ignore */ }
+      return;
+    }
+
+    if (prevSkill?.name !== selectedSkill.name) {
+      playPressSound();
+      const currKeycap = splineApp.findObjectByName(selectedSkill.name);
+      if (currKeycap) {
+        gsap.killTweensOf(currKeycap.position);
+        gsap.to(currKeycap.position, { y: 120, duration: 0.3, ease: "back.out(2)" });
+      }
+    }
+
+    prevSyncedSkillRef.current = selectedSkill;
+
     try {
       splineApp.setVariable("heading", selectedSkill.label);
       splineApp.setVariable("desc", selectedSkill.shortDescription);
     } catch { /* ignore */ }
-  }, [selectedSkill, splineApp]);
+  }, [selectedSkill, splineApp, playPressSound]);
 
   // Handle rotation and teardown animations based on active section
   useEffect(() => {
@@ -416,7 +386,7 @@ const AnimatedBackground = () => {
         if (selectedSkillRef.current) {
           const prevKeycap = splineApp.findObjectByName(selectedSkillRef.current.name);
           if (prevKeycap) gsap.to(prevKeycap.position, { y: 50, duration: 0.3, ease: "bounce.out" });
-          setSelectedSkill(null);
+          selectSkill(null);
           selectedSkillRef.current = null;
         }
         try {
@@ -475,18 +445,22 @@ const AnimatedBackground = () => {
   }, [splineApp, isLoading, activeSection]);
 
   return (
-    <Suspense fallback={<div>Loading...</div>}>
-      <Spline
-        className="w-full h-full fixed"
-        ref={splineContainer}
-        onLoad={(app: Application) => {
-          setSplineApp(app);
-          handleSplineInteractions(app);
-          bypassLoading();
-        }}
-        scene="/portfolio/assets/skills-keyboard.splinecode"
-      />
-    </Suspense>
+    <AccessibleWebGLCanvas
+      canvasClassName="fixed inset-0 w-full h-full"
+      fallback={null}
+      canvas={
+        <Spline
+          className="w-full h-full fixed"
+          ref={splineContainer}
+          onLoad={(app: Application) => {
+            setSplineApp(app);
+            handleSplineInteractions(app);
+            bypassLoading();
+          }}
+          scene="/portfolio/assets/skills-keyboard.splinecode"
+        />
+      }
+    />
   );
 };
 
